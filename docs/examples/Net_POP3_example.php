@@ -57,7 +57,7 @@ $port="110";
 
 // Create the class
 
-$pop3 =& new Net_POP3();
+$pop3 = new Net_POP3();
 
 
 
