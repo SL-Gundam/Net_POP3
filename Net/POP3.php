@@ -346,31 +346,37 @@ IMPLEMENTATION Shlemazle-Plotz-v302
     function _getBestAuthMethod($userMethod = null)
     {
 /*
-       return 'USER';
-       return 'APOP';
-       return 'DIGEST-MD5';
-       return 'CRAM-MD5';
+        return 'USER';
+        return 'APOP';
+        return 'DIGEST-MD5';
+        return 'CRAM-MD5';
 */
 
         $this->_parseCapability();
 
         //unset($this->_capability['sasl']);
 
-       if (isset($this->_capability['sasl']) ){
-           $serverMethods=$this->_capability['sasl'];
-       } else {
-            $serverMethods=array('USER');
-            // Check for timestamp before attempting APOP
-            if ($this->_timestamp != null)
-            {
-                $serverMethods[] = 'APOP';
-            }
-       }
+        // ERP-modification: Start with empty array
+        $serverMethods = array();
+        if (isset($this->_capability['sasl']) ){
+            $serverMethods=$this->_capability['sasl'];
+        // ERP-modification: Always add USER to the supported list
+        //} else {
+        }
+            //$serverMethods=array('USER');
+
+        $serverMethods[] = 'USER';
+        // Check for timestamp before attempting APOP
+        if ($this->_timestamp != null)
+        {
+            $serverMethods[] = 'APOP';
+        }
 
         if ($userMethod !== null && $userMethod !== true) {
             $methods = array();
             $methods[] = $userMethod;
-            return $userMethod;
+            // ERP-modification: userMethod needs to be verified against the supported list
+            //return $userMethod;
         } else {
             $methods = $this->supportedAuthMethods;
         }
