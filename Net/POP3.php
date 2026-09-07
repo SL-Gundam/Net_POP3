@@ -1031,7 +1031,11 @@ IMPLEMENTATION Shlemazle-Plotz-v302
     function _cmdDele($msg_id)
     {
         if ($this->_state == NET_POP3_STATE_TRANSACTION) {
-            return $this->_sendCmd('DELE ' . $msg_id);
+            // ERP-modification: Return true if command successful instead of '+OK Message deleted.'
+            //return $this->_sendCmd('DELE ' . $msg_id);
+            if(!PEAR::isError($data = $this->_sendCmd('DELE ' . $msg_id))){
+                return true;
+            }
         }
 
         return false;
