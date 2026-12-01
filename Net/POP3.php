@@ -215,6 +215,8 @@ class Net_POP3
         //$result = $this->_socket->connect($host, $port, false, $this->_timeout);
         $result = $this->_socket->connect($host, $port, false, $this->_timeout, $options);
         if ($result === true) {
+            // ERP-modification: The timeout above is only for connecting, make sure reads time out as well (otherwise a stalled server hangs us forever)
+            $this->_socket->setTimeout($this->_timeout);
             $data = $this->_recvLn();
 
             if( $this->_checkResponse($data) ){
@@ -499,6 +501,16 @@ IMPLEMENTATION Shlemazle-Plotz-v302
 
         if ( PEAR::isError( $challenge = $this->_recvLn() ) ) {
             return $challenge;
+        }
+
+        // ERP-modification
+        // On failure the server sends a base64 encoded JSON error as a continuation request ("+ ...")
+        // and waits for an empty line before it sends the final -ERR. _checkResponse() would see that as success.
+        if (substr($challenge, 0, 1) == '+' && strtoupper(substr($challenge, 0, 3)) != '+OK') {
+            $detail = base64_decode(substr($challenge, 2));
+            $this->_send('');
+            $this->_recvLn();
+            return $this->_raiseError('XOAUTH2 authentication failed' . ($detail ? ': ' . $detail : ''));
         }
 
         return $this->_checkResponse($challenge);
@@ -1193,12 +1205,23 @@ IMPLEMENTATION Shlemazle-Plotz-v302
             if($tmp == '.' || $tmp == "\n."){
                 return substr($data, 0, -2);
             }
+            // ERP-modification
+            // readLine() returns what it has when the connection is closed or times out instead of an error.
+            // Without this check a connection lost during the message would loop forever (and run out of memory)
+            if ($tmp === '' || $tmp === false) {
+                $status = $this->_socket->getStatus();
+                if ($this->_socket->eof() || (is_array($status) && !empty($status['timed_out']))) {
+                    return $this->_raiseError('Connection lost or timed out while reading a multiline response');
+                }
+            }
             if (substr($tmp, 0, 2) == '..') {
                 $tmp = substr($tmp, 1);
             }
             $data .= $tmp . "\r\n";
         }
-        return substr($data, 0, -2);
+        // ERP-modification: return modified for above fix
+        //return substr($data, 0, -2);
+        return $tmp;
     }
 
 
@@ -1252,7 +1275,9 @@ IMPLEMENTATION Shlemazle-Plotz-v302
     function _recvLn()
     {
         if (PEAR::isError($lastline = $this->_socket->readLine(8192))) {
-            return $this->_raiseError('Failed to read from socket: ' . $this->lastline->getMessage());
+            // ERP-modification: Correct variable name
+            //return $this->_raiseError('Failed to read from socket: ' . $this->lastline->getMessage());
+            return $this->_raiseError('Failed to read from socket: ' . $lastline->getMessage());
         }
         if ($this->_debug) {
             // S: means this data was sent by  the POP3 Server
